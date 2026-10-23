@@ -55,6 +55,7 @@ begin
       P.Dependencies.Add('os4units',[amiga]);
     P.SourcePath.Add('src/inc');
     P.SourcePath.Add('src/$(OS)');
+    P.SourcePath.Add('src/ohos',[ohos]);
     P.SourcePath.Add('src/darwin',[iphonesim,ios]);
     P.SourcePath.Add('src/unix',AllUnixOSes);
     P.SourcePath.Add('src/os2commn',[os2,emx]);
@@ -62,6 +63,7 @@ begin
     P.SourcePath.Add('src/win',WinEventOSes);
 
     P.IncludePath.Add('src/inc');
+    P.IncludePath.Add('src/ohos',[ohos]);
     P.IncludePath.Add('src/unix',AllUnixOSes);
     P.IncludePath.add('src/amicommon',AllAmigaLikeOSes);
     P.IncludePath.Add('src/$(OS)');
