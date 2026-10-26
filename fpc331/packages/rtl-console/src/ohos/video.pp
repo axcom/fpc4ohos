@@ -354,10 +354,10 @@ begin
       convert_vga_to_acs:=$f800+word('n');
     #201, #213, #214, #218: {╔╒╓┌}
       convert_vga_to_acs:=$f800+word('l');
-    #254: { ■ }
+    #254: { �?}
       convert_vga_to_acs:=word('*');
     { Shadows for Buttons }
-    #220  { ▄ },
+    #220  { �?},
     #223: { ▀ }
       convert_vga_to_acs:=$f800+word('a');
     else

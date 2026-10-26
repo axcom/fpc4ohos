@@ -854,7 +854,9 @@ uses
   WConsts,WCEdit;
 
 { UTF-8 helpers for the byte based editor.  A CJK character is stored as
-  three bytes but occupies two display columns. }
+  three bytes.  On OpenHarmony the legacy video driver pads every UTF-8 byte
+  to one terminal column, so widths are the UTF-8 sequence length; on other
+  targets a CJK character occupies two display columns. }
 function EditorUTF8SeqLen(const S: AnsiString; Index: Integer): Integer;
 var
   B: Byte;
@@ -887,6 +889,15 @@ begin
     end;
 end;
 
+{$ifdef ohos}
+function EditorUTF8CharWidth(const S: AnsiString; Index: Integer): Integer;
+begin
+  { The OpenHarmony legacy video driver keeps byte based Free Vision
+    coordinates by padding every multi byte sequence to its UTF-8 length,
+    so the editor column width is the sequence length here. }
+  EditorUTF8CharWidth := EditorUTF8SeqLen(S, Index);
+end;
+{$else ohos}
 function EditorUTF8CharWidth(const S: AnsiString; Index: Integer): Integer;
 var
   L: Integer;
@@ -918,6 +929,7 @@ begin
     Exit(0);
   EditorUTF8CharWidth := 1;
 end;
+{$endif ohos}
 
 function EditorUTF8SnapToStart(const S: AnsiString; Index: Integer): Integer;
 begin
@@ -3955,12 +3967,45 @@ var DontClear : boolean;
   end;
 
   procedure GetMousePos(var P: TPoint);
+  var
+    S: sw_astring;
+    CI, StartX, EndX, Y: sw_integer;
   begin
     MakeLocal(Event.Where,P);
     Inc(P.X,Delta.X); Inc(P.Y,Delta.Y);
     Dec(P.X,GetReservedColCount);
     if P.X<0 then P.X:=0;
     if P.Y<0 then P.Y:=0;
+    { Snap the mouse position to a character boundary.  A wide character
+      occupies several cells, and leaving the cursor inside such a cell makes
+      the following AddChar insert before the character without advancing the
+      cursor. }
+    Y:=P.Y;
+    if Y>=GetLineCount then
+      Y:=GetLineCount-1;
+    if Y>=0 then
+      begin
+        S:=GetLineText(Y);
+        CI:=LinePosToCharIdx(Y,P.X);
+        StartX:=CharIdxToLinePos(Y,CI);
+        if (CI>=1) and (CI<=Length(S)) then
+          EndX:=CharIdxToLinePos(Y,CI+EditorUTF8SeqLen(S,CI))
+        else
+          EndX:=StartX;
+        if (CI>=1) and (CI<=Length(S)) and (EditorUTF8SeqLen(S,CI)>1) then
+          begin
+            { For a multi byte character any cell after the first one belongs
+              to its right half, so place the cursor after the character. }
+            if P.X>StartX then
+              P.X:=EndX
+            else
+              P.X:=StartX;
+          end
+        else if (P.X-StartX)>(EndX-P.X) then
+          P.X:=EndX
+        else
+          P.X:=StartX;
+      end;
   end;
 type TCCAction = (ccCheck,ccClear,ccDontCare);
 var

@@ -32,11 +32,10 @@ end;
 
 procedure OHOSLegacyBuf2Enhanced(const Src: PVideoBuf; var Dst: TEnhancedVideoBuf);
 var
-  SrcPos, DstPos, RowStart, RowEnd, Guard, Row, N, K, Width: SizeInt;
-  TailAttr: Byte;
-  HasWide: Boolean;
+  SrcPos, RowStart, RowEnd, Row, N, K, Width: SizeInt;
   Seq: RawByteString;
   U: UnicodeString;
+  Attr: Byte;
 begin
   for Row := 0 to ScreenHeight - 1 do
     begin
@@ -46,76 +45,45 @@ begin
       RowEnd := RowStart + ScreenWidth;
       if RowEnd > Length(Dst) then
         RowEnd := Length(Dst);
-      Guard := RowEnd;
-      if Guard - RowStart > 1 then
-        Guard := RowEnd - 1;
       SrcPos := RowStart;
-      DstPos := RowStart;
-      HasWide := False;
-      TailAttr := Byte(Src^[RowEnd - 1] shr 8);
-      while SrcPos < Guard do
+      while SrcPos < RowEnd do
         begin
           N := OHOSLegacyUtf8SeqLen(Src, SrcPos, RowEnd - SrcPos);
-          if (N > 1) and (SrcPos + N > Guard) then
-            begin
-              SrcPos := Guard;
-              Break;
-            end;
-          if N > 1 then
+          if (N > 1) and (SrcPos + N <= RowEnd) then
             begin
               SetLength(Seq, N);
               for K := 0 to N - 1 do
                 Seq[K + 1] := AnsiChar(Byte(Src^[SrcPos + K]));
               U := System.UTF8Decode(Seq);
               Width := ExtendedGraphemeClusterDisplayWidth(U);
-              { Only compact double-width characters.  This avoids treating
-                CP437 box-drawing byte pairs as UTF-8 by accident. }
+              { Keep one legacy cell per terminal column.  The Free Vision
+                IDE is byte oriented, so a double width character must consume
+                the same number of columns as its UTF-8 byte sequence.  Emit
+                the wide glyph, a zero width placeholder cell that the screen
+                driver skips, and real spaces for the remaining bytes.  This
+                keeps byte based coordinates (menus, dialogs, cursor) in sync
+                with what the terminal displays. }
               if Width = 2 then
                 begin
-                  HasWide := True;
-                  if DstPos < Guard then
+                  Attr := Byte(Src^[SrcPos] shr 8);
+                  for K := 0 to N - 1 do
                     begin
-                      Dst[DstPos].Attribute := Byte(Src^[SrcPos] shr 8);
-                      Dst[DstPos].ExtendedGraphemeCluster := U;
-                      Inc(DstPos);
-                      if DstPos < Guard then
-                        begin
-                          Dst[DstPos].Attribute := Byte(Src^[SrcPos] shr 8);
-                          Dst[DstPos].ExtendedGraphemeCluster := '';
-                          Inc(DstPos);
-                        end;
+                      Dst[SrcPos + K].Attribute := Attr;
+                      case K of
+                        0: Dst[SrcPos + K].ExtendedGraphemeCluster := U;
+                        1: Dst[SrcPos + K].ExtendedGraphemeCluster := '';
+                      else
+                        Dst[SrcPos + K].ExtendedGraphemeCluster := ' ';
+                      end;
                     end;
                   Inc(SrcPos, N);
                   Continue;
                 end;
             end;
-          if DstPos < Guard then
-            begin
-              Dst[DstPos].Attribute := Byte(Src^[SrcPos] shr 8);
-              Dst[DstPos].ExtendedGraphemeCluster :=
-                LegacyChar2ExtendedGraphemeCluster(AnsiChar(Byte(Src^[SrcPos])));
-              Inc(DstPos);
-              Inc(SrcPos);
-            end
-          else
-            Inc(SrcPos);
-        end;
-      while DstPos < Guard do
-        begin
-          Dst[DstPos].Attribute := TailAttr;
-          Dst[DstPos].ExtendedGraphemeCluster := ' ';
-          Inc(DstPos);
-        end;
-      for K := Guard to RowEnd - 1 do
-        begin
-          Dst[K].Attribute := Byte(Src^[K] shr 8);
-          Dst[K].ExtendedGraphemeCluster :=
-            LegacyChar2ExtendedGraphemeCluster(AnsiChar(Byte(Src^[K])));
-        end;
-      if HasWide and (RowEnd - 2 >= RowStart) and (Byte(Src^[RowEnd - 2]) <> 32) then
-        begin
-          Dst[RowEnd - 2].Attribute := Byte(Src^[RowEnd - 2] shr 8);
-          Dst[RowEnd - 2].ExtendedGraphemeCluster := ' ';
+          Dst[SrcPos].Attribute := Byte(Src^[SrcPos] shr 8);
+          Dst[SrcPos].ExtendedGraphemeCluster :=
+            LegacyChar2ExtendedGraphemeCluster(AnsiChar(Byte(Src^[SrcPos])));
+          Inc(SrcPos);
         end;
     end;
 end;
