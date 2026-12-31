@@ -1,0 +1,123 @@
+#
+#   Makefile.fpc for Free Pascal OpenHarmony (ohos) RTL
+#
+
+[package]
+main=rtl
+
+[target]
+loaders=$(LOADERS)
+units=$(SYSTEMUNIT) $(FPINTRESUNIT) $(SYSINIT_UNITS) \
+      $(UUCHARUNIT) $(UNIXTYPEUNIT) $(CTYPESUNIT) $(BASEUNIXUNIT) $(STRINGSUNIT) $(OBJPASUNIT) $(MACPASUNIT) $(ISO7185UNIT) $(EXTPASUNIT) $(SYSCALLUNIT) $(UNIXUTILUNIT) \
+      $(HEAPTRCUNIT) $(LINEINFOUNIT) $(LNFODWRFUNIT) \
+      $(TERMIOUNIT) $(UNIXUNIT) $(INITCUNIT) $(CMEMUNIT) $(CPU_UNITS) \
+      $(SYSUTILSUNIT) $(TYPINFOUNIT) $(BASEMATHUNIT) $(MATHUNIT) $(CHARSETUNIT) $(CPALLUNIT) $(CHARACTERUNIT) \
+      $(GETOPTSUNIT) $(ERRORSUNIT) $(DLUNIT) $(DYNLIBSUNIT) \
+      $(TYPESUNIT) $(SYSCONSTUNIT) $(CTHREADSUNIT) $(SORTBASEUNIT) $(CLASSESUNIT) $(FGLUNIT)  \
+      $(RTLCONSTSUNIT) $(DOSUNIT) $(CWSTRINGUNIT) $(UNIXCPUNIT) $(COMPAREOPTSUNIT) $(FPWIDESTRINGUNIT) \
+      $(SOFTFPUUNIT) $(SFPUX80UNIT) $(UFLOATX80UNIT) $(SFPU128UNIT) $(UFLOAT128UNIT)
+implicitunits=$(EXEINFOUNIT) $(CP_UNITS) $(UNICODEDATAUNIT)
+rsts=$(TYPINFOUNIT) $(SYSCONSTUNIT) $(RTLCONSTSUNIT) $(UNICODEDATAUNIT)
+
+[require]
+nortl=y
+
+[install]
+fpcpackage=y
+
+[default]
+target=ohos
+
+[compiler]
+includedir=$(RTL)/ohos $(INC) $(PROCINC) $(UNIXINC) $(ARCH) $(LINUXINC) $(OSPROCINC) $(LINUXINC)/$(ARCH)
+sourcedir=$(RTL)/ohos $(INC) $(PROCINC) $(UNIXINC) $(ARCH) $(COMMON) $(LINUXINC) $(LINUXINC)/$(ARCH)
+targetdir=.
+options=-Sg -Cg
+
+[shared]
+libunits=$(SYSTEMUNIT) $(OBJPASUNIT) $(STRINGSUNIT) $(DOSUNIT) \
+      $(UNIXUNIT) $(BASEUNIXUNIT) $(UNIXTYPEUNIT) $(UNIXUTILUNIT) \
+      $(SYSUTILSUNIT) $(TYPINFOUNIT) $(BASEMATHUNIT) $(MATHUNIT) \
+      $(CPU_UNITS) $(GETOPTSUNIT) \
+      $(ERRORSUNIT) \
+      $(SORTBASEUNIT) $(CLASSESUNIT) $(FGLUNIT) $(SYSCONSTUNIT) $(RTLCONSTSUNIT) $(TYPESUNIT)
+
+[prerules]
+RTL=..
+INC=$(RTL)/inc
+COMMON=$(RTL)/common
+PROCINC=$(RTL)/$(ARCH)
+UNIXINC=$(RTL)/unix
+OSPROCINC=$(RTL)/ohos/$(CPU_TARGET)
+LINUXINC=$(RTL)/linux
+CLASSESDIR=$(UNIXINC)
+DYNLIBS_DEPS_OS=$(DLUNIT)$(PPUEXT)
+DYNLIBSINCDIR=$(UNIXINC)
+CTYPES_DEPS_OS=$(UNIXTYPEUNIT)$(PPUEXT)
+CTHREADS_DEPS_OS=$(SYSCALLUNIT)$(PPUEXT) $(DYNLIBSUNIT)$(PPUEXT)
+DOSDIR=$(UNIXINC)
+DOS_DEPS_OS=$(BASEUNIXUNIT)$(PPUEXT) $(UNIXUTILUNIT)$(PPUEXT) $(UNIXUNIT)$(PPUEXT) $(SYSCALLUNIT)$(PPUEXT) $(INITCUNIT)$(PPUEXT)
+TERMIODIR=$(LINUXINC)
+PTHREADINCDIR=$(LINUXINC)
+PTYPESINCDIR=$(RTL)/ohos
+ERRNOINCDIR=$(LINUXINC)
+UNXINC=$(LINUXINC)
+CWSTRINGDIR=$(UNIXINC)
+
+# OHOS has its own system.pp with OHOS-specific startup and initialization
+SYSTEMDIR=$(RTL)/ohos
+SYSCALL_DEPS_OS=$(LINUXINC)/$(ARCH)/syscallh.inc $(RTL)/ohos/$(ARCH)/sysnr.inc
+SYSUTILS_DEPS_OS=$(DLUNIT)$(PPUEXT) $(UNIXUNIT)$(PPUEXT) $(ERRORSUNIT)$(PPUEXT)
+SYSUTILSDIR=$(UNIXINC)
+
+UNITPREFIX=rtl
+
+CPU_UNITS=
+SYSINIT_UNITS=
+
+LOADERS=prt0 dllprt0
+
+ifeq ($(ARCH),x86_64)
+CPU_UNITS=$(X86UNIT) $(PORTSUNIT) $(CPUUNIT) $(INTRINSICSUNIT)
+endif
+ifeq ($(ARCH),aarch64)
+CPU_UNITS=$(INTRINSICSUNIT)
+endif
+
+# Causes release PPU files not to be recompiled
+ifdef RELEASE
+override FPCOPT+=-Ur
+endif
+
+# Paths
+OBJPASDIR=$(RTL)/objpas
+
+[rules]
+.NOTPARALLEL:
+# Get the $(SYSTEMUNIT) independent include file names.
+# This will set the following variables :
+# SYSINCNAMES
+include $(INC)/makefile.inc
+SYSINCDEPS=$(addprefix $(INC)/,$(SYSINCNAMES))
+SYSINCDEPS:=$(SYSINCDEPS) sysohos.inc sysoshimp.inc sysosh.inc sysos.inc
+
+# Get the processor dependent include file names.
+# This will set the following variables :
+# CPUINCNAMES
+include $(PROCINC)/makefile.cpu
+SYSCPUDEPS=$(addprefix $(PROCINC)/,$(CPUINCNAMES))
+
+# Put $(SYSTEMUNIT) unit dependencies together.
+SYSDEPS=$(SYSINCDEPS) $(SYSCPUDEPS)
+
+#
+# Loaders
+#
+
+prt0$(OEXT) : prt0.as
+	$(MAKE) $(COMPILER_UNITTARGETDIR)
+	$(AS) -o $(UNITTARGETDIRPREFIX)prt0$(OEXT) prt0.as
+
+dllprt0$(OEXT) : dllprt0.as
+	$(MAKE) $(COMPILER_UNITTARGETDIR)
+	$(AS) -o $(UNITTARGETDIRPREFIX)dllprt0$(OEXT) dllprt0.as
