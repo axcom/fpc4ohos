@@ -12,10 +12,10 @@ Const
   // in workable state atm.
   UnixLikes = AllUnixOSes -[QNX] + [ohos]; // qnx never was active in 2.x afaik
 
-  ClocaleOSes   = UnixLikes -[android,ohos];
-  CLocaleIncOSes= [Aix,freebsd,netbsd,openbsd,solaris,darwin,iphonesim,ios,dragonfly];
+  ClocaleOSes   = UnixLikes -[android];
+  CLocaleIncOSes= [Aix,freebsd,netbsd,openbsd,solaris,darwin,iphonesim,ios,dragonfly,ohos];
 
-  IPCOSes       = UnixLikes-[aix,android,beos,haiku,ohos];
+  IPCOSes       = UnixLikes-[aix,android,beos,haiku];
   IPCBSDs       = [FreeBSD,NetBSD,OpenBSD,DragonFly];
 //  IPCcdeclOSes  = [Darwin,iphonesim,ios];
 
